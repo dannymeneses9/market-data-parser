@@ -1,4 +1,4 @@
-TOP = tb_framer
+TOP = tb_field_extractor
 SRC = $(wildcard rtl/*.v) $(wildcard tb/*.v)
 
 sim:
