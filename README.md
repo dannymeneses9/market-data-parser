@@ -9,7 +9,7 @@ Built and tested one piece at a time:
 |---|---|---|
 | UART receiver (reused) | `rtl/uart_rx.v` | Complete |
 | Message framer | `rtl/framer.v` | Complete |
-| Field extractor | `rtl/field_extractor.v` | In progress |
+| Field extractor | `rtl/field_extractor.v` | Complete |
 | Price display (7-segment) and LEDs | | Planned |
 | Basys 3 top module | | Planned |
 
@@ -33,7 +33,7 @@ Every message is sent with a 2-byte length in front of it, high byte first, as i
 length  message (36 bytes)               length  next message (23 bytes)
 ```
 
-The parser will handle four message types:
+The parser handles four message types:
 
 | Type | Meaning | Length (bytes) |
 |---|---|---|
@@ -84,13 +84,61 @@ The self-checking testbench (`tb/tb_framer.v`) sends bytes with a `send_byte` ta
 
 The tests were confirmed to catch bugs by breaking the design (ending a byte late, removing the zero-length check, ignoring `rx_valid`, losing its place during a gap) and checking for FAILED output.
 
+## Field extractor
+
+`field_extractor` takes the numbered bytes from the framer and saves each one in the right register. It needs no state machine, because `msg_pos` already says where in the message each byte belongs.
+
+Bytes 0-18 are laid out the same way in all four messages. After that, the type decides:
+
+| Position | Add (`A`) | Execute (`E`) | Cancel (`X`) | Delete (`D`) |
+|---|---|---|---|---|
+| 0 | type | type | type | type |
+| 11-18 | order reference | order reference | order reference | order reference |
+| 19 | side | shares (19-22) | shares (19-22) | |
+| 20-23 | shares | | | |
+| 24-31 | stock | | | |
+| 32-35 | price | | | |
+
+- **Shift registers:** numbers arrive most significant byte first, so each new byte goes in at the bottom and moves the earlier ones up by 8 bits.
+- **Clearing old values:** side, shares, stock and price are set to 0 at the start of every message. Otherwise a cancel would still show the price of the last add.
+- **Bytes that aren't needed** (stock locate, tracking number, timestamp, match number) are ignored.
+- **Unknown types** never pulse `fields_valid`.
+
+`fields_valid` pulses two clocks after the `rx_valid` of the last byte: one clock in the framer and one in the extractor.
+
+### Interface
+
+| Port | Direction | Description |
+|---|---|---|
+| `clk` | input | System clock |
+| `rst` | input | Synchronous reset, active high |
+| `msg_data[7:0]`, `msg_pos[15:0]`, `msg_valid`, `msg_last` | input | From the framer |
+| `msg_type[7:0]` | output | `A`, `E`, `X` or `D` in ASCII |
+| `order_ref[63:0]` | output | Order reference number |
+| `side[7:0]` | output | `B` (buy) or `S` (sell) in ASCII, 0 if the message has none |
+| `shares[31:0]` | output | Shares added, executed or cancelled, 0 for a delete |
+| `stock[63:0]` | output | 8 ASCII characters, 0 if the message has none |
+| `price[31:0]` | output | Price in dollars x 10,000, 0 if the message has none |
+| `fields_valid` | output | One-cycle pulse when a whole message has been read |
+
+### Tests
+
+The self-checking testbench (`tb/tb_field_extractor.v`) connects the framer to the extractor and sends whole messages, length bytes included, with a `send_field` task:
+- Two add messages with different values, checking every field
+- An execute, a cancel and a delete, checking that the fields they don't have are 0
+- An unknown type, checking that `fields_valid` stays low
+- `fields_valid` lasts exactly one clock
+
+The tests were confirmed to catch bugs by breaking the design (not clearing old values, saving the match number as the stock, accepting unknown types, skipping the order reference in a cancel or delete) and checking for FAILED output.
+
 ## Running it
 
 Requires [Icarus Verilog](https://steveicarus.github.io/iverilog/) and [GTKWave](https://gtkwave.sourceforge.net/).
 
 ```bash
-make sim     # framer testbench (default), prints PASS or FAILED
-make wave    # open the waveforms in GTKWave
+make sim                          # framer testbench (default), prints PASS or FAILED
+make sim TOP=tb_field_extractor   # field extractor testbench
+make wave                         # open the waveforms in GTKWave
 make clean
 ```
 
@@ -107,3 +155,6 @@ Makefile
 - **A register still has its old value on the clock edge that updates it.** My framer first checked `length == 0` on the same clock that saved the low byte, so it saw the old length and missed the first message after reset. Checking `{length[15:8], rx_data}` uses the byte that is arriving.
 - **Off-by-one errors, again.** I compared the byte counter to `length`, but it starts at 0, so the last byte is at `length - 1`. It's the same mistake I made in my UART's `baud_gen`.
 - **Tests should look like the real hardware.** My first testbench only left gaps between messages. On the board there is a gap after every byte, so I added a test with gaps inside a message.
+- **`=` and `<=` don't mix in a clocked block.** I wrote `fields_valid = 1` below a default of `fields_valid <= 0`, and the pulse never appeared. The `<=` takes effect at the end of the clock step, so the 0 landed last and won.
+- **`stock[55]` is one bit, `stock[55:0]` is 56.** My shift registers for stock and price kept only a single old bit, so a price of 1502500 came out as 36, the value of its last byte.
+- **Reusing test values can hide bugs.** My execute, cancel and delete tests all used the same order number, so an extractor that never updated it would still have passed. Now each one is different.
