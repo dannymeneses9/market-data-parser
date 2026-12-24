@@ -86,13 +86,13 @@ initial begin
   send_field(64'd34200000000000, 6);    // timestamp
   send_field(64'h1122334455667788, 8);  // reference
   send_field("S", 1);                   // side
-  send_field(70000, 4);                 // shares
+  send_field(32'h11223344, 4);                 // shares
   send_field("MSFT    ", 8);            // stock
-  send_field(4100500, 4);               // price
+  send_field(32'h12345678, 4);               // price
 
   gap; check(fields_valid, 1);
   check(order_ref, 64'h1122334455667788); check(side, "S");
-  check(shares, 70000); check(stock, "MSFT    "); check(price, 4100500);
+  check(shares, 32'h11223344); check(stock, "MSFT    "); check(price, 32'h12345678);
   gap; check(fields_valid, 0);
 
   // execute
