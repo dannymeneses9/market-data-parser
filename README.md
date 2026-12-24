@@ -203,6 +203,10 @@ make clean
 
 ## Running on the Basys 3
 
+[![Market data parser running on the Basys 3](docs/basys3_demo.gif)](https://dannymeneses9.github.io/assets/parser-basys3-demo.mp4)
+
+The PC sends five messages, one per press of Enter, and the board shows each result. The center button then resets it. [Full-quality video](https://dannymeneses9.github.io/assets/parser-basys3-demo.mp4).
+
 `fpga/parser_top.v` connects the whole chain. The center button is a debounced reset, the LEDs hold the ASCII code of the last message type, and the display holds the price of the last add message, since the other types have no price.
 
 The display has four digits, so it shows prices up to 999.9 and cuts off the rest instead of rounding: $150.25 shows as `150.2`.
@@ -234,6 +238,7 @@ rtl/        synthesizable design
 tb/         self-checking testbenches
 fpga/       Basys 3 top module and pin constraints
 scripts/    PC script that sends example messages
+docs/       demo GIF
 Makefile
 ```
 
