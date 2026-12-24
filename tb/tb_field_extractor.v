@@ -86,9 +86,62 @@ initial begin
   send_field(64'd34200000000000, 6);    // timestamp
   send_field(64'h1122334455667788, 8);  // reference
   send_field("S", 1);                   // side
-  send_field(70000, 4);                   // shares
+  send_field(70000, 4);                 // shares
   send_field("MSFT    ", 8);            // stock
   send_field(4100500, 4);               // price
+
+  gap; check(fields_valid, 1);
+  check(order_ref, 64'h1122334455667788); check(side, "S");
+  check(shares, 70000); check(stock, "MSFT    "); check(price, 4100500);
+  gap; check(fields_valid, 0);
+
+  // execute
+  send_field(31, 2);                  // length
+  send_field("E", 1);                 // type
+  send_field(13, 2);                  // stock locate
+  send_field(0, 2);                   // tracking number
+  send_field(64'd34202000000000, 6);  // timestamp
+  send_field(74321, 8);               // reference
+  send_field(70000, 4);               // shares
+  send_field(9001, 8);                // match number
+  gap; check(fields_valid, 1);
+  check(msg_type, "E"); check(order_ref, 74321); check(shares, 70000);
+  check(side, 0); check(stock, 0); check(price, 0);
+  gap; check(fields_valid, 0);
+
+  // cancel
+  send_field(23, 2);                  // length
+  send_field("X", 1);                 // type
+  send_field(13, 2);                  // stock locate
+  send_field(0, 2);                   // tracking number
+  send_field(64'd34202000000000, 6);  // timestamp
+  send_field(74322, 8);               // reference
+  send_field(70000, 4);               // shares
+  gap; check(fields_valid, 1);
+  check(msg_type, "X"); check(order_ref, 74322); check(shares, 70000);
+  check(side, 0); check(stock, 0); check(price, 0);
+  gap; check(fields_valid, 0);
+
+  // delete
+  send_field(19, 2);                  // length
+  send_field("D", 1);                 // type
+  send_field(13, 2);                  // stock locate
+  send_field(0, 2);                   // tracking number
+  send_field(64'd34202000000000, 6);  // timestamp
+  send_field(74323, 8);               // reference
+  gap; check(fields_valid, 1);
+  check(msg_type, "D"); check(order_ref, 74323); check(shares, 0);
+  check(side, 0); check(stock, 0); check(price, 0);
+  gap; check(fields_valid, 0);
+
+  // unknown type
+  send_field(19, 2);                  // length
+  send_field("Z", 1);                 // type
+  send_field(13, 2);                  // stock locate
+  send_field(0, 2);                   // tracking number
+  send_field(64'd34202000000000, 6);  // timestamp
+  send_field(74321, 8);               // reference
+  gap; check(fields_valid, 0);
 
   /// 
 
