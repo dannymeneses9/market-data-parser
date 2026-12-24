@@ -1,4 +1,4 @@
-TOP = tb_seven_seg
+TOP = tb_bin_to_bcd
 SRC = $(wildcard rtl/*.v) $(wildcard tb/*.v)
 
 sim:
